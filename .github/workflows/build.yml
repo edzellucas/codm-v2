@@ -42,7 +42,29 @@ jobs:
           find build -type f -name 'libcodm_tex.so' -exec cp {} out/zygisk/arm64-v8a.so \;
           test -s out/zygisk/arm64-v8a.so || { echo "native library missing"; exit 1; }
           cp module.prop customize.sh service.sh out/
-          cp META-INF/com/google/android/update-binary META-INF/com/google/android/updater-script out/META-INF/com/google/android/
+          cat > out/META-INF/com/google/android/updater-script <<'EOF'
+          #MAGISK
+          EOF
+          cat > out/META-INF/com/google/android/update-binary <<'EOF'
+          #!/sbin/sh
+          umask 022
+          ui_print() { echo "$1"; }
+          require_new_magisk() {
+            ui_print "*******************************"
+            ui_print " Please install Magisk v20.4+! "
+            ui_print "*******************************"
+            exit 1
+          }
+          OUTFD=$2
+          ZIPFILE=$3
+          mount /data 2>/dev/null
+          [ -f /data/adb/magisk/util_functions.sh ] || require_new_magisk
+          . /data/adb/magisk/util_functions.sh
+          [ "$MAGISK_VER_CODE" -lt 20400 ] && require_new_magisk
+          install_module
+          exit 0
+          EOF
+          chmod 0755 out/META-INF/com/google/android/update-binary
           cd out && zip -r ../CODMxROBLOX-v2.zip .
 
       - name: Upload flashable module
