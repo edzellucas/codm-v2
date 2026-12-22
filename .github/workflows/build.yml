@@ -16,11 +16,11 @@ jobs:
       - name: Fetch Zygisk public header
         run: curl -fsSL -o zygisk.hpp https://raw.githubusercontent.com/topjohnwu/zygisk-module-sample/master/module/jni/zygisk.hpp
 
-      - name: Set up Android NDK r28
-        uses: android-ndk/setup-ndk@v2
+      - name: Set up Android NDK r27d
+        uses: nttld/setup-ndk@v1
         id: ndk
         with:
-          ndk-version: r28
+          ndk-version: r27d
           add-to-path: false
 
       - name: Configure CMake
