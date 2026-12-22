@@ -1,4 +1,4 @@
-name: Build CODM Box Loot v2
+name: Build CODM Box Loot v2 Blocky
 
 on:
   workflow_dispatch:
@@ -15,6 +15,16 @@ jobs:
 
       - name: Fetch Zygisk public header
         run: curl -fsSL -o zygisk.hpp https://raw.githubusercontent.com/topjohnwu/zygisk-module-sample/master/module/jni/zygisk.hpp
+
+      - name: Restore blocky look and add boxmask switch
+        run: |
+          sed -i 's/wint_file(TTEXF, 0)/wint_file(TTEXF, 1)/' main.cpp
+          sed -i 's/wint_file(TTSZF, 0)/wint_file(TTSZF, 3)/' main.cpp
+          sed -i 's/g_testtex = 0;/g_testtex = 1;/' main.cpp
+          sed -i 's|static std::atomic<int> g_boxloot{1};|static std::atomic<int> g_boxloot{1};\nstatic int boxmask() { static std::atomic<int> m{7}; static std::atomic<int64_t> ts{0}; int64_t n = now_ns(); if (n - ts.load() < 500000000LL) return m.load(); ts.store(n); FILE *f = fopen(P("boxmask.txt"), "r"); int v = 7; if (f) { if (fscanf(f, "%d", \&v) != 1) v = 7; fclose(f); } m.store(v); return v; }|' main.cpp
+          sed -i 's/if (!g_boxloot.load()) return f ? f(name) : nullptr;/if (!g_boxloot.load() || !(boxmask() \& 1)) return f ? f(name) : nullptr;/' main.cpp
+          sed -i 's/if (!g_boxloot.load() || !v) return;/if (!g_boxloot.load() || !(boxmask() \& 2) || !v) return;/' main.cpp
+          sed -i 's|if (g_boxloot.load() \&\& path \&\& !strcmp(path, "/proc/meminfo"))|if (g_boxloot.load() \&\& (boxmask() \& 4) \&\& path \&\& !strcmp(path, "/proc/meminfo"))|' main.cpp
 
       - name: Set up Android NDK r27d
         uses: nttld/setup-ndk@v1
@@ -65,11 +75,11 @@ jobs:
           exit 0
           EOF
           chmod 0755 out/META-INF/com/google/android/update-binary
-          cd out && zip -r ../CODMxROBLOX-v2.zip .
+          cd out && zip -r ../CODMxROBLOX-v2-BLOCKY.zip .
 
       - name: Upload flashable module
         uses: actions/upload-artifact@v4
         with:
-          name: CODMxROBLOX-v2
-          path: CODMxROBLOX-v2.zip
+          name: CODMxROBLOX-v2-BLOCKY
+          path: CODMxROBLOX-v2-BLOCKY.zip
           if-no-files-found: error
