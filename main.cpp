@@ -50,7 +50,7 @@
 #endif
 
 /* One place for the version. Keep in sync with module.prop (bump +1 every update). */
-#define VERSION "v2.0"
+#define VERSION "v3.1"
 #define PKG "com.garena.game.codm"
 /* v0.40: the settings folder is chosen at run time. A clone (Dual Apps, work profile, user 999) keeps its data
    under /data/user/<id>/<pkg>, which the old hard-coded /data/data/<pkg> path does not reach. */
@@ -3137,9 +3137,9 @@ static void *h_egl(const char *n) {
 }
 
 /* ---------- Box Loot spoof (baked, always on, no config files) ----------
-   Reports PowerVR Rogue GE8320 and 2 GB RAM via /proc/meminfo so CODM takes its
-   low-memory box-loot path on Adreno/Mali devices too. GL_GPU_MEM_INFO is left
-   alone so view distance stays normal. No PVRTC extension is advertised, so
+   Reports PowerVR Rogue GE8320 and 2 GB via GL_GPU_MEM_INFO. /proc/meminfo is
+   deliberately left alone: spoofing system RAM makes CODM lower its view
+   distance and cull enemies far away. No PVRTC extension is advertised, so
    textures stay ETC2/ASTC and the flat / no-grass rules keep working. */
 static std::atomic<int> g_boxloot{1};
 
@@ -3154,19 +3154,15 @@ static const GLubyte *h_glGetString(GLenum name) {
 static void h_glGetIntegerv(GLenum p, GLint *v) {
     auto f = orig_or(o_glGetIntegerv, "glGetIntegerv", h_glGetIntegerv);
     if (f) f(p, v);
+    if (!g_boxloot.load() || !v) return;
+    if (p == 0x9048) {                    /* GL_GPU_MEM_INFO_TOTAL_AVAILABLE_MEM_NVX */
+        *v = 2048 * 1024;
+    } else if (p == 0x9049) {             /* GL_GPU_MEM_INFO_CURRENT_AVAILABLE_MEM_NVX */
+        *v = 2048 * 512;
+    }
 }
 
 static FILE *h_fopen(const char *path, const char *mode) {
-    if (g_boxloot.load() && path && !strcmp(path, "/proc/meminfo")) {
-        FILE *t = tmpfile();
-        if (t) {
-            fputs("MemTotal:        2097152 kB\nMemFree:         1048576 kB\nMemAvailable:    1572864 kB\n", t);
-            rewind(t);
-            static std::atomic<int> once{0};
-            if (!once.exchange(1)) L("SPOOF /proc/meminfo 2GB\n");
-            return t;
-        }
-    }
     auto f = orig_or(real_fopen, "fopen", h_fopen);
     return f ? f(path, mode) : nullptr;
 }

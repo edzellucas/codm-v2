@@ -1,8 +1,8 @@
 #!/system/bin/sh
 # Runs inside Magisk / Kitsune Magisk / KernelSU / SukiSU / APatch installers.
 SKIPUNZIP=0
-ui_print "- CODM Box Loot + Far Enemy v2 (automatic)"
-ui_print "- Box Loot spoof kept; big-atlas LODs kept at 128 px for normal enemy visibility"
+ui_print "- CODM+ROBLOX+BOXLOOT v3.1 | Edzel"
+ui_print "- Blocky Flat Extreme + Box Loot + normal enemy view distance"
 ui_print "- Needs Zygisk (Magisk: Settings > Zygisk ON, or ZygiskNext on KernelSU/APatch)"
 # Two Zygisk modules hooking the same CODM process cannot be ordered reliably.
 for old in codm_tex_logger flatngrass_codm codm_boxloot_far_v2; do
