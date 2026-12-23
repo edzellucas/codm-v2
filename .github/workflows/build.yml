@@ -16,13 +16,6 @@ jobs:
       - name: Fetch Zygisk public header
         run: curl -fsSL -o zygisk.hpp https://raw.githubusercontent.com/topjohnwu/zygisk-module-sample/master/module/jni/zygisk.hpp
 
-      - name: Patch box loot to GPU-name only (default 1)
-        run: |
-          sed -i 's|static std::atomic<int> g_boxloot{1};|static std::atomic<int> g_boxloot{1};\nstatic int boxmask() { static std::atomic<int> m{1}; static std::atomic<int64_t> ts{0}; int64_t n = now_ns(); if (n - ts.load() < 500000000LL) return m.load(); ts.store(n); FILE *f = fopen(P("boxmask.txt"), "r"); int v = 1; if (f) { if (fscanf(f, "%d", \&v) != 1) v = 1; fclose(f); } m.store(v); return v; }|' main.cpp
-          sed -i 's/if (!g_boxloot.load()) return f ? f(name) : nullptr;/if (!g_boxloot.load() || !(boxmask() \& 1)) return f ? f(name) : nullptr;/' main.cpp
-          sed -i 's/if (!g_boxloot.load() || !v) return;/if (!g_boxloot.load() || !(boxmask() \& 2) || !v) return;/' main.cpp
-          sed -i 's|if (g_boxloot.load() \&\& path \&\& !strcmp(path, "/proc/meminfo"))|if (g_boxloot.load() \&\& (boxmask() \& 4) \&\& path \&\& !strcmp(path, "/proc/meminfo"))|' main.cpp
-
       - name: Set up Android NDK r27d
         uses: nttld/setup-ndk@v1
         id: ndk
@@ -48,43 +41,7 @@ jobs:
           mkdir -p out/zygisk out/META-INF/com/google/android
           find build -type f -name 'libcodm_tex.so' -exec cp {} out/zygisk/arm64-v8a.so \;
           test -s out/zygisk/arm64-v8a.so || { echo "native library missing"; exit 1; }
-          cp customize.sh out/
-          cat > out/module.prop <<'EOF'
-          id=codm_boxloot_far_v2
-          name=CODM+ROBLOX+BOXLOOT
-          version=2.0
-          versionCode=6
-          author=Edzel
-          description=nakikita kalaban sa malayo tas naka blocky texture
-          EOF
-          cat > out/service.sh <<'EOF'
-          #!/system/bin/sh
-          FILES=/data/data/com.garena.game.codm/files
-          CACHE=/data/data/com.garena.game.codm/cache
-          EXT=/sdcard/Android/data/com.garena.game.codm/cache
-          i=0
-          while [ ! -d "$FILES" ] && [ "$i" -lt 150 ]; do
-              sleep 2
-              i=$((i + 1))
-          done
-          [ -d "$FILES" ] || exit 0
-          pidof com.garena.game.codm >/dev/null 2>&1 && exit 0
-          printf '8\n' > "$FILES/flattgt.txt" 2>/dev/null
-          chmod 666 "$FILES/flattgt.txt" 2>/dev/null
-          chcon --reference="$FILES" "$FILES/flattgt.txt" 2>/dev/null
-          printf '0\n' > "$FILES/flatgate.txt" 2>/dev/null
-          chmod 666 "$FILES/flatgate.txt" 2>/dev/null
-          chcon --reference="$FILES" "$FILES/flatgate.txt" 2>/dev/null
-          rm -f "$FILES/codm_tex.log" "$FILES/codm_tex.status"
-          if [ -d "$CACHE" ]; then
-              rm -rf "$CACHE"/* 2>/dev/null
-          fi
-          rm -rf "$EXT/Cache/Cache/Log"/* 2>/dev/null
-          rm -rf "$EXT/GCloudSDKLog"/* 2>/dev/null
-          rm -rf "$EXT/Cache/Cache/NetworkResources"/* 2>/dev/null
-          exit 0
-          EOF
-          chmod 0755 out/service.sh out/customize.sh
+          cp module.prop customize.sh service.sh out/
           cat > out/META-INF/com/google/android/updater-script <<'EOF'
           #MAGISK
           EOF
@@ -107,7 +64,7 @@ jobs:
           install_module
           exit 0
           EOF
-          chmod 0755 out/META-INF/com/google/android/update-binary
+          chmod 0755 out/service.sh out/customize.sh out/META-INF/com/google/android/update-binary
           cd out && zip -r "../CODM+ROBLOX+BOXLOOT-2.0.zip" .
 
       - name: Upload final module
